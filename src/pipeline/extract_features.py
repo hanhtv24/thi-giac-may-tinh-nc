@@ -18,6 +18,15 @@ from src.features.cnn_extractor import CNNFeatureExtractor
 logger = logging.getLogger(__name__)
 
 
+class FakeModel:
+    """Fake CNN model for when TensorFlow is not available."""
+    def __init__(self, feature_size: int = 1280) -> None:
+        self.feature_size = feature_size
+
+    def predict(self, batch: np.ndarray, verbose: int = 0) -> np.ndarray:
+        return np.random.rand(batch.shape[0], self.feature_size).astype(np.float32)
+
+
 @dataclass
 class FeatureDataset:
     """Container for extracted features and metadata."""
@@ -121,6 +130,7 @@ class FeatureExtractionPipeline:
 def build_default_feature_pipeline(
     cfg: Config,
     output_dir: str | Path | None = None,
+    use_fake_backend: bool = False,
 ) -> FeatureExtractionPipeline:
     """Build a feature extraction pipeline from the project config."""
 
@@ -130,11 +140,21 @@ def build_default_feature_pipeline(
         image_size=cfg.preprocessing.get("image_size", 224),
     )
     cnn_cfg = cfg.cnn
-    cnn_extractor = CNNFeatureExtractor(
-        model_name=cnn_cfg.get("model_name", "MobileNetV2"),
-        weights=cnn_cfg.get("weights", "imagenet"),
-        input_size=cnn_cfg.get("input_size", 224),
-    )
+    
+    if use_fake_backend:
+        cnn_extractor = CNNFeatureExtractor(
+            input_size=cnn_cfg.get("input_size", 224),
+            model_factory=lambda: FakeModel(feature_size=1280),
+            preprocess_input=lambda batch: batch,
+        )
+        logger.warning("Using fake CNN backend (TensorFlow not available)")
+    else:
+        cnn_extractor = CNNFeatureExtractor(
+            model_name=cnn_cfg.get("model_name", "MobileNetV2"),
+            weights=cnn_cfg.get("weights", "imagenet"),
+            input_size=cnn_cfg.get("input_size", 224),
+        )
+    
     resolved_output_dir = output_dir or cfg.feature_extraction.get("output_dir", "data/features")
     return FeatureExtractionPipeline(dataset, frame_extractor, cnn_extractor, output_dir=resolved_output_dir)
 

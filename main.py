@@ -49,7 +49,7 @@ def cmd_extract_frames(args):
 
 def cmd_extract_features(args):
     cfg = load_config(args.config)
-    pipeline = build_default_feature_pipeline(cfg, output_dir=args.output_dir)
+    pipeline = build_default_feature_pipeline(cfg, output_dir=args.output_dir, use_fake_backend=False)
     try:
         outputs = extract_features_for_splits(pipeline, split=args.split)
     except RuntimeError as exc:
