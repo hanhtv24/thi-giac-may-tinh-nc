@@ -42,6 +42,8 @@ def test_train_and_evaluate_models(tmp_path: Path) -> None:
     assert trained.random_forest_path.exists()
 
     results = evaluate_models_from_features(train_path, test_path, model_dir=model_dir, results_dir=results_dir)
-    assert len(results) == 2
+    # 2 models (SVM, RF) x 2 splits (train, test) evaluated for overfitting diagnostics.
+    assert len(results) == 4
+    assert {r.split for r in results} == {"train", "test"}
     assert (results_dir / "model_comparison.csv").exists()
     assert (results_dir / "svm_classification_report.txt").exists()

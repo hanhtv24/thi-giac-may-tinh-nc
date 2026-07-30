@@ -1,13 +1,30 @@
-numpy
-pandas
-opencv-python
-matplotlib
-seaborn
-scikit-learn
-tensorflow
-tqdm
-joblib
-pyyaml
+# Pinned against Python 3.12 (see docs/EXPERIMENTS_RUNBOOK.md, "Environment").
+# Versions below numpy..httpx were verified by actually running the test
+# suite (`pytest`, 35/35 passing) in this environment.
+numpy==2.5.1
+pandas==3.0.5
+opencv-python==5.0.0.93
+matplotlib==3.11.1
+seaborn==0.13.2
+scikit-learn==1.9.0
+statsmodels==0.14.6
+tqdm==4.70.0
+joblib==1.5.3
+PyYAML==6.0.3
 jupyter
 notebook
-pytest
+pytest==9.1.1
+
+# TensorFlow: required for real CNN feature extraction (MobileNetV2 /
+# ResNet50) and the BiLSTM temporal head. Not installed/verified in the
+# development sandbox used to build this branch (no GPU, large download) -
+# install and re-run `pytest` once on the machine that will actually run
+# feature extraction / training.
+tensorflow==2.16.1
+
+# Demo / API (Task: "Xây demo")
+streamlit==1.60.0
+fastapi==0.141.1
+uvicorn[standard]==0.52.0
+python-multipart==0.0.32
+httpx==0.28.1

@@ -23,6 +23,7 @@ class VideoPredictionResult:
     video_path: str
     predicted_label: str
     confidence: float
+    video_probability: float
     frame_probabilities: list[float]
     model_name: str
 
@@ -56,21 +57,44 @@ class VideoPredictor:
         self.model_name = model_name
 
     def predict(self, video_path: str | Path) -> VideoPredictionResult:
+        """Predict Violence / Non-Violence for a single video.
+
+        The classifier (SVM / Random Forest) is fit in ``src/pipeline/train.py``
+        on *video-level* feature vectors obtained by mean-pooling all sampled
+        frame embeddings (see ``CNNFeatureExtractor.extract_video_feature``).
+        To stay statistically consistent with training, the final decision
+        here is made on the exact same kind of vector: the mean of the
+        per-frame embeddings, NOT on individual per-frame embeddings.
+
+        Per-frame probabilities are still computed and returned, but only as
+        a *qualitative* visualization aid (e.g. to plot a "violence score
+        over time" chart in the demo UI). They must not be used to derive
+        the final label, because the model was never fit on individual
+        frame vectors and its probability estimates at that granularity are
+        not calibrated.
+        """
+
         frames = self.frame_extractor.sample_frames(video_path)
         if not frames:
             raise ValueError(f"No frames were sampled from video: {video_path}")
 
-        features = self.cnn_extractor.extract_frame_features(frames)
-        if features.size == 0:
+        frame_features = self.cnn_extractor.extract_frame_features(frames)
+        if frame_features.size == 0:
             raise ValueError(f"No features extracted from video: {video_path}")
 
-        frame_probabilities = _positive_class_probability(self.model, features)
-        mean_probability = float(np.mean(frame_probabilities))
-        predicted_label = _display_label(int(mean_probability >= 0.5))
+        video_feature = frame_features.mean(axis=0, keepdims=True)
+        video_probability = float(_positive_class_probability(self.model, video_feature)[0])
+
+        # Qualitative-only, see docstring above.
+        frame_probabilities = _positive_class_probability(self.model, frame_features)
+
+        predicted_label = _display_label(int(video_probability >= 0.5))
+        confidence = video_probability if predicted_label == "Violence" else 1.0 - video_probability
         return VideoPredictionResult(
             video_path=str(video_path),
             predicted_label=predicted_label,
-            confidence=mean_probability if predicted_label == "Violence" else 1.0 - mean_probability,
+            confidence=confidence,
+            video_probability=video_probability,
             frame_probabilities=[float(value) for value in frame_probabilities],
             model_name=self.model_name,
         )

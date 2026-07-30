@@ -6,9 +6,17 @@ import logging
 import joblib
 
 import numpy as np
+import pandas as pd
 
 from src.config import Config
-from src.evaluation.metrics import BinaryEvaluationResult, evaluate_binary_classifier, save_confusion_matrix, save_model_comparison
+from src.evaluation.metrics import (
+    BinaryEvaluationResult,
+    evaluate_binary_classifier,
+    save_confusion_matrix,
+    save_model_comparison,
+    save_pr_curve,
+    save_roc_curve,
+)
 from src.models.random_forest_model import build_random_forest_pipeline
 from src.models.svm_model import build_svm_pipeline
 from src.pipeline.extract_features import FeatureDataset
@@ -139,27 +147,132 @@ def evaluate_models_from_features(
 
     svm_model, rf_model = load_trained_models(output_model_dir)
 
-    svm_result = evaluate_binary_classifier("SVM", svm_model, x_test, y_test)
-    rf_result = evaluate_binary_classifier("Random Forest", rf_model, x_test, y_test)
+    # Evaluate on both splits: comparing train-vs-test metrics is how
+    # overfitting is diagnosed (a large gap = the model memorized the 1600
+    # training clips instead of generalizing).
+    svm_test = evaluate_binary_classifier("SVM", svm_model, x_test, y_test, split="test")
+    rf_test = evaluate_binary_classifier("Random Forest", rf_model, x_test, y_test, split="test")
+    svm_train = evaluate_binary_classifier("SVM", svm_model, x_train, y_train, split="train")
+    rf_train = evaluate_binary_classifier("Random Forest", rf_model, x_train, y_train, split="train")
 
-    comparison_path = save_model_comparison([svm_result, rf_result], output_results_dir / "model_comparison.csv")
-    save_confusion_matrix(svm_result.confusion, output_results_dir / "svm_confusion_matrix.png", "SVM Confusion Matrix")
-    save_confusion_matrix(rf_result.confusion, output_results_dir / "random_forest_confusion_matrix.png", "Random Forest Confusion Matrix")
+    all_results = [svm_test, rf_test, svm_train, rf_train]
+    comparison_path = save_model_comparison(all_results, output_results_dir / "model_comparison.csv")
 
-    for result in (svm_result, rf_result):
+    save_confusion_matrix(svm_test.confusion, output_results_dir / "svm_confusion_matrix.png", "SVM Confusion Matrix (test)")
+    save_confusion_matrix(
+        rf_test.confusion, output_results_dir / "random_forest_confusion_matrix.png", "Random Forest Confusion Matrix (test)"
+    )
+
+    svm_proba = svm_model.predict_proba(x_test)[:, 1]
+    rf_proba = rf_model.predict_proba(x_test)[:, 1]
+    save_roc_curve(
+        [("SVM", y_test, svm_proba), ("Random Forest", y_test, rf_proba)],
+        output_results_dir / "roc_curve.png",
+    )
+    save_pr_curve(
+        [("SVM", y_test, svm_proba), ("Random Forest", y_test, rf_proba)],
+        output_results_dir / "pr_curve.png",
+    )
+
+    for result in (svm_test, rf_test):
         report_path = output_results_dir / f"{result.model_name.lower().replace(' ', '_')}_classification_report.txt"
         report_path.write_text(result.report, encoding="utf-8")
 
     logger.info("Saved model comparison to %s", comparison_path)
-    logger.info("Phase 3 evaluation complete")
-    return [svm_result, rf_result]
+    logger.info(
+        "Overfitting check - SVM: train acc=%.4f test acc=%.4f (gap=%.4f) | RF: train acc=%.4f test acc=%.4f (gap=%.4f)",
+        svm_train.accuracy,
+        svm_test.accuracy,
+        svm_train.accuracy - svm_test.accuracy,
+        rf_train.accuracy,
+        rf_test.accuracy,
+        rf_train.accuracy - rf_test.accuracy,
+    )
+    return all_results
+
+
+def grid_search_svm(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    param_grid: dict | None = None,
+    cv: int = 5,
+    scoring: str = "f1",
+    random_state: int = 42,
+):
+    """Grid-search SVM hyperparameters on the *training* split only.
+
+    Must be called with a training set that does NOT include the held-out
+    test videos (see ``scripts/make_val_split.py``) - otherwise the
+    resulting "best" hyperparameters are chosen using test information,
+    which invalidates the final comparison against published baselines.
+    """
+
+    from sklearn.model_selection import GridSearchCV
+
+    param_grid = param_grid or {
+        "svc__C": [0.1, 1, 10, 100],
+        "svc__gamma": ["scale", 0.001, 0.01],
+        "svc__kernel": ["rbf", "linear"],
+    }
+    search = GridSearchCV(
+        build_svm_pipeline(random_state=random_state),
+        param_grid=param_grid,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=-1,
+    )
+    search.fit(x_train, y_train)
+    return search
+
+
+def grid_search_random_forest(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    param_grid: dict | None = None,
+    cv: int = 5,
+    scoring: str = "f1",
+    random_state: int = 42,
+):
+    """Grid-search Random Forest hyperparameters on the training split only."""
+
+    from sklearn.model_selection import GridSearchCV
+
+    param_grid = param_grid or {
+        "n_estimators": [100, 300, 500],
+        "max_depth": [None, 10, 20],
+    }
+    search = GridSearchCV(
+        build_random_forest_pipeline(random_state=random_state),
+        param_grid=param_grid,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=-1,
+    )
+    search.fit(x_train, y_train)
+    return search
+
+
+def save_grid_search_results(search, output_path: str | Path) -> Path:
+    """Persist the full grid-search results table (every parameter
+    combination tried, with mean/std CV score) - required to show the
+    hyperparameter search was actually done, not just its final answer."""
+
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    results_df = pd.DataFrame(search.cv_results_)
+    results_df.to_csv(output, index=False)
+    logger.info("Best params: %s (CV score=%.4f)", search.best_params_, search.best_score_)
+    return output
 
 
 __all__ = [
     "TrainedModels",
     "encode_labels",
     "evaluate_models_from_features",
+    "grid_search_random_forest",
+    "grid_search_svm",
     "load_feature_dataset",
     "normalize_label",
+    "save_grid_search_results",
     "train_models_from_features",
 ]

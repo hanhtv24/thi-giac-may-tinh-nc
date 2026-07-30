@@ -1,6 +1,14 @@
+# NOTE on RWF-2000 split naming: the official dataset ships "train/" and
+# "val/" folders (Cheng et al., ICPR 2020). This project keeps the key name
+# "test_dir" for backward compatibility with the existing CLI/pipeline code,
+# but it must point at RWF-2000's "val/" folder and be treated as the FINAL
+# held-out test set - touch it only once, at the very end, to report the
+# numbers that compare against the published 87.25% baseline. Use
+# `scripts/make_val_split.py` to carve an internal validation set out of
+# `train_dir` for hyperparameter search / model selection instead.
 dataset:
   train_dir: data/raw/train
-  test_dir: data/raw/test
+  test_dir: data/raw/test  # -> point this at RWF-2000's val/ folder
 
 preprocessing:
   num_frames: 16
@@ -17,5 +25,6 @@ feature_extraction:
   split: all
 
 model:
-  test_size: 0.2
+  test_size: 0.2  # currently unused by the folder-based CLI split; kept for
+                  # scripts that build an in-memory sklearn train_test_split
   random_state: 42
