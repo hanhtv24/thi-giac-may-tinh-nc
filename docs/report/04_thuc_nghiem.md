@@ -15,9 +15,9 @@
 |---|---|
 | Python | 3.12 (venv `.venv`, xác nhận qua `pytest` — xem `HOW_TO_RUN.md`) |
 | Hệ điều hành | Windows 11 |
-| CPU/GPU | `[CHỜ CHẠY THẬT — điền cấu hình máy chạy thực nghiệm]` |
-| RAM | `[CHỜ CHẠY THẬT]` |
-| TensorFlow | 2.16.1 (xem `requirements.txt`) |
+| GPU | NVIDIA GeForce RTX 3060, 12GB VRAM (dùng cho fine-tune PyTorch, mục 3.5.4; TensorFlow chạy CPU-only — xem ghi chú GPU bên dưới) |
+| TensorFlow | 2.21.0, CPU-only (xem `requirements.txt`) — TensorFlow ≥2.11 không hỗ trợ GPU trên Windows native (chỉ qua WSL2 hoặc `tensorflow-directml-plugin`); không ảnh hưởng nhiều vì CNN backbone chỉ dùng để trích đặc trưng đóng băng, không huấn luyện |
+| PyTorch | 2.6.0+cu124, GPU-enabled (`torch.cuda.is_available() == True`, dùng cho `src/pipeline/finetune_video_model.py`) |
 | scikit-learn | 1.9.0 |
 | Seed cố định | 42 (`random_state=42` xuyên suốt `src/models/`, `src/pipeline/train.py`) |
 

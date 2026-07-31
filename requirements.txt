@@ -16,11 +16,17 @@ notebook
 pytest==9.1.1
 
 # TensorFlow: required for real CNN feature extraction (MobileNetV2 /
-# ResNet50) and the BiLSTM temporal head. Not installed/verified in the
-# development sandbox used to build this branch (no GPU, large download) -
-# install and re-run `pytest` once on the machine that will actually run
-# feature extraction / training.
-tensorflow==2.16.1
+# ResNet50) and the BiLSTM temporal head. Installed and verified in this
+# environment: tensorflow==2.21.0 is the version that actually resolves
+# cleanly against numpy==2.5.1 (tensorflow==2.16.1, pinned in an earlier
+# revision of this file, requires numpy<2.0 and conflicts with
+# opencv-python>=5, which requires numpy>=2 - do not revert this pin).
+# GPU note: TensorFlow >= 2.11 does not support GPU on native Windows (only
+# via WSL2 or the tensorflow-directml-plugin) - this pin runs CPU-only here,
+# which is acceptable since the CNN backbone is only used for frozen
+# feature extraction, not training. PyTorch (below, separate installation
+# for src/pipeline/finetune_video_model.py) uses the GPU directly instead.
+tensorflow==2.21.0
 
 # Demo / API (Task: "Xây demo")
 streamlit==1.60.0
