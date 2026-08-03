@@ -1,0 +1,27 @@
+# ---- Bộ dữ liệu: KHÔNG đẩy lên ----
+# RWF-2000 yêu cầu đăng ký sử dụng cho mục đích nghiên cứu (Cheng et al., ICPR 2020),
+# không được phát hành lại. Ngoài ra file vượt xa giới hạn 100 MB/file của GitHub.
+RWF-2000.zip
+RWF-2000/
+
+# ---- Mã nguồn nằm ở nhánh riêng ----
+# Toàn bộ code của hệ thống ở nhánh `hanhtv_claude_update` (xem README.md).
+# Thư mục làm việc cục bộ chứa .venv, data/ và models/ nặng ~19 GB nên không
+# đưa vào nhánh main.
+violence-detection/
+
+# ---- Thư mục phân tích tạm / bản clone repo khác ----
+_repo_analysis/
+
+# ---- File tạm khi xử lý dữ liệu ----
+_extract.py
+_patch_notebooks.py
+
+# ---- Gói patch xuất ra để chia sẻ thủ công ----
+*.bundle
+patches_hanhtv/
+
+# ---- Rác hệ thống / Office ----
+~$*
+.DS_Store
+Thumbs.db
